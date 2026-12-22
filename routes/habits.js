@@ -1,7 +1,11 @@
 import express from 'express';
 import { getHabits, createHabit, updateHabit, deleteHabit, toggleHabit } from '../controllers/habitController.js';
+import requireAuth from '../middleware/requireAuth.js';
 
 const router = express.Router();
+
+// Every route below needs a signed-in user.
+router.use(requireAuth);
 
 router.get('/', getHabits);
 router.post('/', createHabit);

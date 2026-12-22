@@ -1,4 +1,5 @@
 import Mood from '../models/Mood.js';
+import makeOwnedCrud from './ownedCrud.js';
 import {
   getDailyAverages,
   getWeeklyAverages,
@@ -10,135 +11,108 @@ import {
 
 import { DATE_GRANULARITY } from '../constants/DATE_GRANULARITY.js';
 
-// Get all Moods
-export const getMoods = async (req, res) => {
-  try {
-    const moods = await Mood.find();
-    res.status(200).json(moods);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+// Every handler uses req.userId from the verified token (see middleware/requireAuth.js),
+// never a userId from the query string or body.
+const crud = makeOwnedCrud(Mood, ['rating']);
+
+const serverError = (res, err) => {
+  console.error(err);
+  res.status(500).json({ error: 'Server error' });
 };
 
 // Get Moods by date range
 export const getMoodsByDateRange = async (req, res) => {
   try {
-    const { startDate, endDate, userId } = req.query;
+    const { startDate, endDate } = req.query;
 
     const results = await getMoodRatingsByDateRange(
-      userId,
+      req.userId,
       startDate,
       endDate
     );
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 };
 
 // Get Moods with paginated ratings
 export const getPaginatedMoods = async (req, res) => {
   try {
-    const { page = 1, limit = 30, userId } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 30));
     const skip = (page - 1) * limit;
-    const check = {page, limit, userId, skip};
 
-    const results = await getPaginatedMoodRatings(page, limit, userId, skip);
+    const results = await getPaginatedMoodRatings(page, limit, req.userId, skip);
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 };
 
 // Get Mood Trends Daily
 export const getMoodTrendsDaily = async (req, res) => {
   try {
-    const { userId, granularity = DATE_GRANULARITY.DAILY } = req.query; // TODO: rm unnecessary granularity params from MoodTrends
+    const granularity = DATE_GRANULARITY.DAILY;
     const results = await getDailyAverages(
-      userId,
+      req.userId,
       granularity
     );
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json(({ error: err.message }));
+    serverError(res, err);
   }
 };
 
 // GET Mood Trends Weekly
 export const getMoodTrendsWeekly = async (req, res) => {
   try {
-    const { userId, granularity = DATE_GRANULARITY.WEEKLY } = req.query;
+    const granularity = DATE_GRANULARITY.WEEKLY;
     const results = await getWeeklyAverages(
-      userId,
+      req.userId,
       granularity
     );
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json(({ error: err.message }));
+    serverError(res, err);
   }
 };
 
 // GET Mood Trends Monthly
 export const getMoodTrendsMonthly = async (req, res) => {
   try {
-    const { userId, granularity = DATE_GRANULARITY.MONTHLY } = req.query;
+    const granularity = DATE_GRANULARITY.MONTHLY;
     const results = await getMonthlyAverages(
-      userId,
+      req.userId,
       granularity
     );
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json(({ error: err.message }));
+    serverError(res, err);
   }
 };
 
 // GET Mood Trends Yearly
 export const getMoodTrendsYearly = async (req, res) => {
   try {
-    const { userId, granularity = DATE_GRANULARITY.YEARLY } = req.query;
+    const granularity = DATE_GRANULARITY.YEARLY;
     const results = await getYearlyAverages(
-      userId,
+      req.userId,
       granularity
     );
 
     res.status(200).json(results);
   } catch (err) {
-    res.status(500).json(({ error: err.message }));
+    serverError(res, err);
   }
 };
 
-// Create a new Mood
-export const createMood = async (req, res) => {
-  try {
-    const newMood = new Mood(req.body);
-    await newMood.save();
-    res.status(201).json(newMood);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-// Update an existing Mood
-export const updateMood = async (req, res) => {
-  try {
-    const mood = await Mood.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    res.status(200).json(mood);
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-};
-
-// Delete an existing Mood
-export const deleteMood = async (req, res) => {
-  try {
-    await Mood.findByIdAndDelete(req.params.id);
-    res.status(204).end();
-  } catch (err) {
-    res.status(400).json({ err: err.message });
-  }
-};
+export const getMoods = crud.list;
+export const createMood = crud.create;
+export const updateMood = crud.update;
+export const deleteMood = crud.remove;

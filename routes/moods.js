@@ -11,8 +11,12 @@ import {
   updateMood,
   deleteMood
 } from '../controllers/moodController.js';
+import requireAuth from '../middleware/requireAuth.js';
 
 const router = express.Router();
+
+// Every route below needs a signed-in user.
+router.use(requireAuth);
 
 // GET
 router.get('/', getMoods);
